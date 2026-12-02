@@ -4,12 +4,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tile Counter 0.2</title>
+<title>Tile Counter 0.3</title>
 <style>
 *{box-sizing:border-box}
 body{
  margin:0;padding:12px;background:#10151d;
- color:#fff;font-family:-apple-system,sans-serif
+ color:white;font-family:-apple-system,sans-serif
 }
 h1{font-size:22px;margin:0}
 small{color:#94a3b8}
@@ -33,7 +33,10 @@ input[type=file]{display:none}
  overscroll-behavior:contain
 }
 canvas{display:block;touch-action:pan-x pan-y}
-#hint{padding:60px 10px;text-align:center;color:#94a3b8}
+#hint{
+ padding:60px 10px;text-align:center;
+ color:#94a3b8
+}
 .stats{display:flex;gap:8px}
 .stat{
  flex:1;background:#111827;
@@ -42,15 +45,24 @@ canvas{display:block;touch-action:pan-x pan-y}
 .num{font-size:28px;font-weight:bold;margin:4px 0}
 .purple{color:#c4a0ff}
 .red{color:#ff9191}
-.detail{font-size:12px;color:#a8b5c5;line-height:1.6}
-#status{font-size:13px;color:#93c5fd;margin:8px 0}
+.detail{
+ font-size:12px;color:#a8b5c5;
+ line-height:1.6
+}
+#status{
+ font-size:13px;color:#93c5fd;margin:8px 0
+}
 input[type=range]{width:100%}
-#total{font-size:28px;color:#6ee7b7;font-weight:bold}
+#total{
+ font-size:28px;color:#6ee7b7;font-weight:bold
+}
+summary{padding:8px 0;font-size:14px}
 </style>
 </head>
+
 <body>
 <h1>Tile Counter</h1>
-<small>Ver.0.2 Lightweight</small>
+<small>Ver.0.3 Smart Grid</small>
 
 <div class="panel">
 <div class="row">
@@ -74,7 +86,10 @@ accept="image/*" capture="environment">
 
 <div class="row">
 <button id="auto" onclick="setMode('auto')">
-自動認識
+自動・四角
+</button>
+<button id="polygon" onclick="setMode('polygon')">
+自動・多角形
 </button>
 <button id="manual" onclick="setMode('manual')">
 手動
@@ -106,21 +121,38 @@ accept="image/*" capture="environment">
 </div>
 
 <div class="row">
+<button id="finish" onclick="finishPolygon()" hidden>
+範囲確定・解析
+</button>
+</div>
+
+<div class="row">
 <button onclick="undo()">取り消し</button>
 <button onclick="clearAll()">全消去</button>
 </div>
 
 <details>
-<summary>認識精度の調整</summary>
+<summary>認識・表示の調整</summary>
+
 <p class="detail">
-感度：<span id="senseLabel">50</span>
+認識感度：<span id="senseLabel">50</span>
 </p>
 <input id="sensitivity" type="range"
 min="0" max="100" value="50"
-oninput="senseLabel.textContent=this.value">
+oninput="$('senseLabel').textContent=this.value">
+
 <p class="detail">
-目地の検出漏れが多い場合は感度を上げ、
-余計な線を拾う場合は下げてください。
+番号サイズ：<span id="sizeLabel">7</span>
+</p>
+<input id="markerSize" type="range"
+min="4" max="14" value="7"
+oninput="$('sizeLabel').textContent=this.value;draw()">
+
+<div class="row">
+<button onclick="retry()">前回範囲を再解析</button>
+</div>
+<p class="detail">
+解析結果が合わない場合は感度を調整して再解析してください。
 </p>
 </details>
 </div>
@@ -143,20 +175,28 @@ oninput="senseLabel.textContent=this.value">
 <input id="reserve" type="range"
 min="0" max="20" value="0"
 oninput="updateTotal()">
+
 <div class="detail">予備込み発注数量</div>
 <div id="total">0枚</div>
 <div id="orderDetail" class="detail"></div>
+
 <div class="row">
 <button onclick="copyResult()">集計コピー</button>
 <button onclick="saveImage()">画像保存</button>
 </div>
 </div>
 
-<p class="detail">
+<div class="panel">
+<div class="row">
+<button onclick="checkUpdate()">最新版を開く</button>
+</div>
+<div class="detail">
 画像は端末内で処理します。<br>
-自動認識は床面の試験機能です。<br>
-発注前に必ず番号と目地を確認してください。
-</p>
+床面の切り物はすべて1枚換算。<br>
+立ち上がりは手動指定です。<br>
+自動検出結果は発注前に確認してください。
+</div>
+</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -174,8 +214,10 @@ let area="inside";
 let mode="auto";
 let rise=0;
 let zoom=1;
-let first=null;
+let points=[];
 let start=null;
+let lastScan=null;
+let batchId=0;
 let orderA=0,orderB=0;
 
 function message(t){
@@ -185,17 +227,23 @@ function message(t){
 function refresh(){
  ["inside","outside"].forEach(id=>
   $(id).classList.toggle("active",id===area));
- ["auto","manual","remove"].forEach(id=>
+
+ ["auto","polygon","manual","remove"].forEach(id=>
   $(id).classList.toggle("active",id===mode));
+
  ["floor","rise1","rise2","rise3"].forEach((id,i)=>
   $(id).classList.toggle("active",i===rise));
+
+ $("finish").hidden=mode!=="polygon";
 
  if(!loaded){
   message("写真を読み込んでください");
  }else if(mode==="auto"){
-  message(first
-   ?"範囲の反対側をタップ"
-   :"自動認識：範囲の角をタップ");
+  message(points.length
+   ?"反対側の角をタップ"
+   :"自動認識：左上と右下を指定");
+ }else if(mode==="polygon"){
+  message("角を順番にタップ："+points.length+"点");
  }else if(mode==="remove"){
   message("削除する番号をタップ");
  }else{
@@ -205,15 +253,17 @@ function refresh(){
 }
 
 function setArea(v){
- area=v;first=null;refresh();draw();
+ area=v;points=[];refresh();draw();
 }
+
 function setMode(v){
- mode=v;first=null;
- if(v==="auto")rise=0;
+ mode=v;points=[];
+ if(v==="auto"||v==="polygon")rise=0;
  refresh();draw();
 }
+
 function setKind(v){
- rise=v;first=null;
+ rise=v;points=[];
  if(v>0)mode="manual";
  refresh();draw();
 }
@@ -221,61 +271,87 @@ function setKind(v){
 function loadPhoto(e){
  const file=e.target.files[0];
  if(!file)return;
+
  if(marks.length&&!confirm("現在の集計を消去しますか？")){
   e.target.value="";return;
  }
+
  const url=URL.createObjectURL(file);
  const img=new Image();
 
  img.onload=()=>{
   const scale=Math.min(1,1800/Math.max(img.width,img.height));
+
   base.width=Math.round(img.width*scale);
   base.height=Math.round(img.height*scale);
   bc.drawImage(img,0,0,base.width,base.height);
+
   canvas.width=base.width;
   canvas.height=base.height;
+
   loaded=true;
-  marks=[];history=[];first=null;zoom=1;
+  marks=[];history=[];points=[];
+  lastScan=null;zoom=1;
+
   canvas.hidden=false;
   $("hint").hidden=true;
+
   resize();refresh();draw();
-  viewer.scrollTop=0;viewer.scrollLeft=0;
+  viewer.scrollTop=0;
+  viewer.scrollLeft=0;
+
   URL.revokeObjectURL(url);
  };
+
  img.onerror=()=>{
   URL.revokeObjectURL(url);
   alert("JPEGまたはPNGをお試しください");
  };
+
  img.src=url;
  e.target.value="";
 }
+
 $("photo").onchange=loadPhoto;
 $("camera").onchange=loadPhoto;
 
 function resize(){
  if(!loaded)return;
+
  const w=viewer.clientWidth*zoom;
+
  canvas.style.width=w+"px";
  canvas.style.height=w*canvas.height/canvas.width+"px";
+
  $("zoomLabel").textContent=Math.round(zoom*100)+"%";
 }
+
 function zoomBy(n){
  zoom=Math.max(1,Math.min(6,zoom*n));
  resize();draw();
 }
+
 function resetZoom(){
  zoom=1;resize();draw();
 }
-window.addEventListener("resize",()=>{resize();draw()});
+
+window.addEventListener("resize",()=>{
+ resize();draw();
+});
 
 function rotatePhoto(){
  if(!loaded)return;
+
  const old=document.createElement("canvas");
- old.width=base.width;old.height=base.height;
+ old.width=base.width;
+ old.height=base.height;
  old.getContext("2d").drawImage(base,0,0);
+
  const h=base.height;
+
  base.width=old.height;
  base.height=old.width;
+
  bc.save();
  bc.translate(base.width,0);
  bc.rotate(Math.PI/2);
@@ -285,300 +361,630 @@ function rotatePhoto(){
  function rotateMark(m){
   return {...m,x:h-m.y,y:m.x};
  }
+
  marks=marks.map(rotateMark);
  history=history.map(a=>a.map(rotateMark));
- first=null;
+
+ points=[];
+ lastScan=null;
+
  canvas.width=base.width;
  canvas.height=base.height;
+
  resize();refresh();draw();
 }
 
 function remember(){
  history.push(marks.map(m=>({...m})));
- if(history.length>50)history.shift();
+ if(history.length>40)history.shift();
 }
+
 function undo(){
- if(first){
-  first=null;refresh();draw();return;
+ if(points.length){
+  points.pop();refresh();draw();return;
  }
+
  if(history.length){
-  marks=history.pop();draw();
+  marks=history.pop();
+  lastScan=null;
+  draw();
  }
 }
+
 function clearAll(){
  if(!confirm("すべての番号を消しますか？"))return;
- remember();marks=[];first=null;refresh();draw();
+
+ remember();
+ marks=[];points=[];lastScan=null;
+ refresh();draw();
 }
+
 function radius(){
- return Math.max(5,10*canvas.width/
- Math.max(1,canvas.clientWidth));
+ return Math.max(3,
+  Number($("markerSize").value)*canvas.width/
+  Math.max(1,canvas.clientWidth));
 }
 
 canvas.onpointerdown=e=>{
  if(!loaded||!e.isPrimary)return;
  start={x:e.clientX,y:e.clientY,id:e.pointerId};
 };
+
 canvas.onpointercancel=()=>{start=null};
 
 canvas.onpointerup=e=>{
  if(!loaded||!start)return;
- const s=start;start=null;
+
+ const s=start;
+ start=null;
+
  if(s.id!==e.pointerId)return;
  if(Math.hypot(e.clientX-s.x,e.clientY-s.y)>8)return;
 
  const r=canvas.getBoundingClientRect();
+
  const x=(e.clientX-r.left)*canvas.width/r.width;
  const y=(e.clientY-r.top)*canvas.height/r.height;
 
  if(mode==="remove"){
   let index=-1,d=radius()*2;
+
   marks.forEach((m,i)=>{
    const n=Math.hypot(m.x-x,m.y-y);
    if(n<d){index=i;d=n}
   });
+
   if(index>=0){
-   remember();marks.splice(index,1);draw();
+   remember();
+   marks.splice(index,1);
+   draw();
   }
   return;
  }
 
  if(mode==="manual"){
-  remember();marks.push({x,y,area,rise});draw();
+  remember();
+  marks.push({x,y,area,rise});
+  draw();
   return;
  }
 
- if(!first){
-  first={x,y};refresh();draw();
+ points.push({x,y});
+
+ if(mode==="auto"&&points.length===2){
+  const a=points[0],b=points[1];
+
+  const poly=[
+   {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y)},
+   {x:Math.max(a.x,b.x),y:Math.min(a.y,b.y)},
+   {x:Math.max(a.x,b.x),y:Math.max(a.y,b.y)},
+   {x:Math.min(a.x,b.x),y:Math.max(a.y,b.y)}
+  ];
+
+  points=[];
+  detectGrid(poly,area);
  }else{
-  const a=first;first=null;
-  detectGrid(a,{x,y});
+  refresh();draw();
  }
 };
+
+function finishPolygon(){
+ if(points.length<3){
+  message("3点以上指定してください");
+  return;
+ }
+
+ const poly=points.map(p=>({...p}));
+ points=[];
+ detectGrid(poly,area);
+}
 
 function draw(){
  updateTotal();
  if(!loaded)return;
+
  ctx.clearRect(0,0,canvas.width,canvas.height);
  ctx.drawImage(base,0,0);
+
  const r=radius();
  const counts={inside:0,outside:0};
 
  marks.forEach(m=>{
   counts[m.area]++;
+
   ctx.fillStyle=m.rise
    ?(m.area==="inside"?"#2563eb":"#ea580c")
    :(m.area==="inside"?"#7c3aed":"#dc2626");
+
   ctx.beginPath();
   ctx.arc(m.x,m.y,r,0,Math.PI*2);
   ctx.fill();
+
   ctx.strokeStyle="white";
-  ctx.lineWidth=r*0.12;
+  ctx.lineWidth=r*0.13;
   ctx.stroke();
+
   const text=counts[m.area]+(m.rise>1?"×"+m.rise:"");
+
   ctx.fillStyle="white";
-  ctx.font="bold "+r*(text.length>2?0.8:1.1)+"px sans-serif";
+  ctx.font="bold "+r*(text.length>2?0.8:1.15)+"px sans-serif";
   ctx.textAlign="center";
   ctx.textBaseline="middle";
   ctx.fillText(text,m.x,m.y);
  });
 
- if(first){
-  ctx.fillStyle="#38bdf8";
+ if(points.length){
   ctx.beginPath();
-  ctx.arc(first.x,first.y,r,0,Math.PI*2);
-  ctx.fill();
+
+  points.forEach((p,i)=>{
+   if(i===0)ctx.moveTo(p.x,p.y);
+   else ctx.lineTo(p.x,p.y);
+  });
+
+  ctx.strokeStyle="#38bdf8";
+  ctx.lineWidth=r*0.3;
+  ctx.stroke();
+
+  points.forEach(p=>{
+   ctx.fillStyle="#38bdf8";
+   ctx.beginPath();
+   ctx.arc(p.x,p.y,r*0.8,0,Math.PI*2);
+   ctx.fill();
+  });
  }
 }
 
-// 軽量な目地検出
-// 縦方向・横方向の線の濃さを集計する
-function findLines(score,sense){
+// 点が指定範囲内にあるか
+function insidePoly(x,y,poly){
+ let inside=false;
+
+ for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+  const a=poly[i],b=poly[j];
+
+  if(((a.y>y)!==(b.y>y))&&
+   x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x){
+   inside=!inside;
+  }
+ }
+ return inside;
+}
+
+// 多角形をタイル境界で切り取る
+function clip(poly,axis,value,greater){
+ if(!poly.length)return [];
+
+ const out=[];
+ const test=p=>greater?p[axis]>=value:p[axis]<=value;
+
+ let a=poly[poly.length-1];
+
+ for(const b of poly){
+  const ai=test(a),bi=test(b);
+
+  if(ai!==bi){
+   const t=(value-a[axis])/(b[axis]-a[axis]);
+   out.push({
+    x:a.x+(b.x-a.x)*t,
+    y:a.y+(b.y-a.y)*t
+   });
+  }
+
+  if(bi)out.push(b);
+  a=b;
+ }
+
+ return out;
+}
+
+function polygonArea(poly){
+ let s=0;
+ for(let i=0;i<poly.length;i++){
+  const a=poly[i],b=poly[(i+1)%poly.length];
+  s+=a.x*b.y-b.x*a.y;
+ }
+ return Math.abs(s)/2;
+}
+
+// 目地の規則性から間隔を推定
+function fitGrid(score,minP,maxP,sense,preferred=0){
  const n=score.length;
  const sorted=Array.from(score).sort((a,b)=>a-b);
- const median=sorted[Math.floor(n/2)];
- const max=sorted[n-1];
 
- if(max<4||max-median<2)return [];
+ const med=sorted[Math.floor(n/2)];
+ const top=sorted[Math.floor(n*0.96)];
 
- const threshold=median+
-  (max-median)*(0.78-0.0055*sense);
+ if(top-med<0.5)return null;
 
- const lines=[];
- let i=2;
+ const signal=new Float32Array(n);
 
- while(i<n-2){
-  if(score[i]<threshold){i++;continue}
-  let sum=0,weight=0;
-  const begin=i;
+ for(let i=0;i<n;i++){
+  signal[i]=Math.max(0,
+   Math.min(3,(score[i]-med)/(top-med)));
+ }
 
-  while(i<n-2&&score[i]>=threshold){
-   const v=Math.max(0.01,score[i]-median);
-   sum+=i*v;weight+=v;i++;
-  }
+ const peaks=[];
+ const threshold=0.8-sense*0.005;
 
-  // 太い壁などは除外する
-  if(i-begin<=Math.max(8,n*0.045)){
-   lines.push(sum/weight);
+ for(let i=2;i<n-2;i++){
+  if(signal[i]>=threshold&&
+   signal[i]>=signal[i-1]&&
+   signal[i]>signal[i+1]){
+   peaks.push(i);
   }
  }
 
- // 極端に近い線を統合する
- const merged=[];
- const gap=Math.max(5,n*0.012);
- for(const p of lines){
-  const j=merged.length-1;
-  if(j>=0&&p-merged[j]<gap){
-   merged[j]=(merged[j]+p)/2;
-  }else{
-   merged.push(p);
+ peaks.sort((a,b)=>signal[b]-signal[a]);
+ peaks.length=Math.min(peaks.length,32);
+
+ if(peaks.length<2)return null;
+
+ let best=null;
+
+ for(let p=Math.ceil(minP);p<=maxP;p++){
+  const phases=peaks.map(v=>v%p);
+
+  for(const phase of phases){
+   let total=0,matched=0,count=0;
+   const tolerance=Math.max(2,Math.round(p*0.08));
+
+   for(let pos=phase;pos<n;pos+=p){
+    if(pos<3||pos>n-4)continue;
+
+    let strongest=0;
+
+    for(let k=-tolerance;k<=tolerance;k++){
+     const q=Math.round(pos+k);
+
+     if(q>=0&&q<n){
+      strongest=Math.max(strongest,signal[q]);
+     }
+    }
+
+    total+=Math.min(1.5,strongest);
+    if(strongest>=threshold)matched++;
+    count++;
+   }
+
+   if(count<2||matched<2)continue;
+
+   const coverage=matched/count;
+   let quality=(total/count)*coverage;
+
+   quality*=Math.min(1,matched/4);
+
+   if(preferred){
+    quality*=1/(1+Math.abs(p-preferred)/preferred*1.3);
+   }
+
+   if(!best||quality>best.quality){
+    best={p,phase,quality,coverage,matched};
+   }
   }
  }
 
- return merged;
+ return best;
 }
 
-function detectGrid(a,b){
- const x=Math.max(0,Math.floor(Math.min(a.x,b.x)));
- const y=Math.max(0,Math.floor(Math.min(a.y,b.y)));
- const w=Math.min(base.width-x,
-  Math.ceil(Math.abs(a.x-b.x)));
- const h=Math.min(base.height-y,
-  Math.ceil(Math.abs(a.y-b.y)));
+// 指定範囲の目地と角度を検出
+function detectGrid(poly,target,replace=null){
+ const t0=performance.now();
+
+ const minX=Math.min(...poly.map(p=>p.x));
+ const minY=Math.min(...poly.map(p=>p.y));
+ const maxX=Math.max(...poly.map(p=>p.x));
+ const maxY=Math.max(...poly.map(p=>p.y));
+
+ const w=maxX-minX,h=maxY-minY;
 
  if(w<20||h<20){
-  message("範囲が小さすぎます");
+  message("選択範囲が小さすぎます");
   draw();return;
  }
 
- const t0=performance.now();
+ const scale=Math.min(1,480/Math.max(w,h));
+
  const sample=document.createElement("canvas");
 
- // 認識対象だけ縮小して処理
- const scale=Math.min(1,600/Math.max(w,h));
  const W=sample.width=Math.round(w*scale);
  const H=sample.height=Math.round(h*scale);
 
- if(W<8||H<8){
+ if(W<15||H<15){
   message("範囲が細すぎます");
   draw();return;
  }
 
  const sc=sample.getContext("2d",{willReadFrequently:true});
- sc.drawImage(base,x,y,w,h,0,0,W,H);
+
+ sc.drawImage(base,minX,minY,w,h,0,0,W,H);
+
  const data=sc.getImageData(0,0,W,H).data;
  const gray=new Uint8Array(W*H);
+
+ const local=poly.map(p=>({
+  x:(p.x-minX)*W/w,
+  y:(p.y-minY)*H/h
+ }));
 
  for(let i=0,j=0;i<data.length;i+=4,j++){
   gray[j]=(data[i]*77+data[i+1]*150+
    data[i+2]*29)>>8;
  }
 
- const vertical=new Float32Array(W);
- const horizontal=new Float32Array(H);
+ const edges=[];
 
- // 線の両側と中央の明るさの差を調べる
- for(let yy=3;yy<H-3;yy++){
-  for(let xx=3;xx<W-3;xx++){
-   const p=yy*W+xx;
-   const c=gray[p];
+ for(let y=3;y<H-3;y+=2){
+  for(let x=3;x<W-3;x+=2){
+   if(!insidePoly(x,y,local))continue;
 
-   const dx=(gray[p-2]+gray[p+2])/2-c;
-   const dy=(gray[p-W*2]+gray[p+W*2])/2-c;
+   const i=y*W+x;
+   const c=gray[i];
 
-   if(dx>5)vertical[xx]+=Math.min(dx,100);
-   if(dy>5)horizontal[yy]+=Math.min(dy,100);
-  }
- }
+   const dx=(gray[i-2]+gray[i+2])/2-c;
+   const dy=(gray[i-W*2]+gray[i+W*2])/2-c;
 
- for(let i=0;i<W;i++)vertical[i]/=H;
- for(let i=0;i<H;i++)horizontal[i]/=W;
+   // 赤・紫などのマーカーは除外
+   const q=i*4;
+   const rgbMax=Math.max(data[q],data[q+1],data[q+2]);
+   const rgbMin=Math.min(data[q],data[q+1],data[q+2]);
 
- const sense=Number($("sensitivity").value);
- const vx=findLines(vertical,sense);
- const hy=findLines(horizontal,sense);
+   if(rgbMax-rgbMin>50)continue;
 
- if(!vx.length||!hy.length){
-  message("目地を検出できません。範囲・感度を調整してください");
-  draw();return;
- }
-
- // 選択範囲の端をタイルの境界にする
- const xs=[0,...vx.filter(p=>p>5&&p<W-5),W];
- const ys=[0,...hy.filter(p=>p>5&&p<H-5),H];
-
- const cols=xs.length-1;
- const rows=ys.length-1;
-
- if(cols*rows>400){
-  message("検出数が多すぎます。感度を下げてください");
-  draw();return;
- }
-
- const found=[];
-
- for(let r=0;r<rows;r++){
-  for(let c=0;c<cols;c++){
-   const px=x+(xs[c]+xs[c+1])/2*w/W;
-   const py=y+(ys[r]+ys[r+1])/2*h/H;
-
-   // 重複登録を抑える
-   const limit=Math.min(
-    (xs[c+1]-xs[c])*w/W,
-    (ys[r+1]-ys[r])*h/H
-   )*0.45;
-
-   if(!marks.some(m=>m.area===area&&m.rise===0&&
-    Math.hypot(m.x-px,m.y-py)<limit)){
-    found.push({x:px,y:py,area,rise:0});
+   if(dx>5||dy>5){
+    edges.push({
+     x,y,
+     v:Math.max(0,Math.min(dx,80)),
+     h:Math.max(0,Math.min(dy,80))
+    });
    }
   }
  }
 
- if(found.length){
-  remember();
-  marks.push(...found);
+ if(edges.length<15){
+  message("目地の候補が少なすぎます");
+  draw();return;
  }
+
+ const cx=W/2,cy=H/2;
+ const pad=12;
+ const sense=Number($("sensitivity").value);
+
+ function project(deg){
+  const angle=deg*Math.PI/180;
+  const c=Math.cos(angle),s=Math.sin(angle);
+
+  const vx=new Float32Array(W+pad*2);
+  const hy=new Float32Array(H+pad*2);
+
+  for(const e of edges){
+   const x=Math.round(
+    (e.x-cx)*c+(e.y-cy)*s+cx+pad
+   );
+
+   const y=Math.round(
+    -(e.x-cx)*s+(e.y-cy)*c+cy+pad
+   );
+
+   if(x>=0&&x<vx.length)vx[x]+=e.v;
+   if(y>=0&&y<hy.length)hy[y]+=e.h;
+  }
+
+  for(let i=0;i<vx.length;i++)vx[i]/=H;
+  for(let i=0;i<hy.length;i++)hy[i]/=W;
+
+  return {vx,hy,deg,c,s};
+ }
+
+ // 傾きの候補を少数だけ比較
+ let chosen=null;
+
+ for(const deg of [0,-2,2,-4,4,-6,6]){
+  const p=project(deg);
+
+  function concentration(a){
+   let sum=0,sq=0;
+   for(const v of a){sum+=v;sq+=v*v}
+   return sq/(sum*sum+1)*a.length;
+  }
+
+  const quality=
+   concentration(p.vx)+concentration(p.hy);
+
+  if(!chosen||quality>chosen.quality){
+   chosen={...p,quality};
+  }
+ }
+
+ const gx=fitGrid(
+  chosen.vx,Math.max(10,W/35),
+  Math.min(160,W/2),sense
+ );
+
+ const gy=fitGrid(
+  chosen.hy,Math.max(10,H/35),
+  Math.min(160,H/2),sense,
+  gx?gx.p:0
+ );
+
+ if(!gx||!gy||gx.quality<0.35||gy.quality<0.35){
+  message("格子を推定できません。範囲や感度を調整");
+  draw();return;
+ }
+
+ const c=chosen.c,s=chosen.s;
+
+ function transform(p){
+  return {
+   x:(p.x-cx)*c+(p.y-cy)*s+cx+pad,
+   y:-(p.x-cx)*s+(p.y-cy)*c+cy+pad
+  };
+ }
+
+ function inverse(p){
+  const x=p.x-cx-pad;
+  const y=p.y-cy-pad;
+
+  return {
+   x:x*c-y*s+cx,
+   y:x*s+y*c+cy
+  };
+ }
+
+ const region=local.map(transform);
+
+ const lx=Math.min(...region.map(p=>p.x));
+ const rx=Math.max(...region.map(p=>p.x));
+ const ty=Math.min(...region.map(p=>p.y));
+ const by=Math.max(...region.map(p=>p.y));
+
+ const firstX=gx.phase+
+  Math.floor((lx-gx.phase)/gx.p)*gx.p;
+
+ const firstY=gy.phase+
+  Math.floor((ty-gy.phase)/gy.p)*gy.p;
+
+ const found=[];
+ const id=++batchId;
+
+ const cellArea=gx.p*gy.p;
+
+ // 切り物も含め施工範囲と交差するマスを拾う
+ for(let y=firstY;y<by;y+=gy.p){
+  for(let x=firstX;x<rx;x+=gx.p){
+
+   let cell=clip(region,"x",x,true);
+   cell=clip(cell,"x",x+gx.p,false);
+   cell=clip(cell,"y",y,true);
+   cell=clip(cell,"y",y+gy.p,false);
+
+   // ごく小さい境界誤差だけを除外
+   if(polygonArea(cell)<cellArea*0.005)continue;
+
+   let px=0,py=0;
+
+   for(const p of cell){
+    px+=p.x;py+=p.y;
+   }
+
+   px/=cell.length;
+   py/=cell.length;
+
+   const real=inverse({x:px,y:py});
+
+   const mx=minX+real.x*w/W;
+   const my=minY+real.y*h/H;
+
+   if(!insidePoly(mx,my,poly))continue;
+
+   const limit=Math.min(
+    gx.p*w/W,gy.p*h/H
+   )*0.35;
+
+   if(!marks.some(m=>
+    m.batch!==replace&&
+    m.area===target&&m.rise===0&&
+    Math.hypot(m.x-mx,m.y-my)<limit
+   )){
+    found.push({
+     x:mx,y:my,area:target,rise:0,batch:id
+    });
+   }
+
+   if(found.length>500){
+    message("候補が多すぎます。範囲を狭くしてください");
+    draw();return;
+   }
+  }
+ }
+
+ if(!found.length){
+  message("新しいタイル候補はありません");
+  draw();return;
+ }
+
+ remember();
+
+ if(replace!==null){
+  marks=marks.filter(m=>m.batch!==replace);
+ }
+
+ marks.push(...found);
+
+ lastScan={
+  poly:poly.map(p=>({...p})),
+  area:target,batch:id
+ };
 
  draw();
 
  const elapsed=Math.round(performance.now()-t0);
- message("候補 "+cols+"列×"+rows+"列／"+
-  found.length+"枚追加・"+elapsed+"ms（要確認）");
+
+ message(
+  "候補 "+found.length+"枚・"+elapsed+"ms"+
+  "／傾き "+chosen.deg+"°（要確認）"
+ );
+}
+
+function retry(){
+ if(!lastScan){
+  message("再解析できる範囲がありません");
+  return;
+ }
+
+ detectGrid(
+  lastScan.poly,
+  lastScan.area,
+  lastScan.batch
+ );
 }
 
 function calculate(target){
  let floor=0,vertical=0;
+
  marks.forEach(m=>{
   if(m.area!==target)return;
+
   if(m.rise===0)floor++;
   else vertical+=m.rise*(target==="inside"?0.5:1);
  });
- return {floor,vertical,total:Math.ceil(floor+vertical)};
+
+ return {
+  floor,vertical,
+  total:Math.ceil(floor+vertical)
+ };
 }
 
 function updateTotal(){
  const a=calculate("inside");
  const b=calculate("outside");
+
  $("insideTotal").textContent=a.total+"枚";
  $("outsideTotal").textContent=b.total+"枚";
+
  $("insideDetail").innerHTML=
   "床面 "+a.floor+"枚<br>立上 "+a.vertical+"枚";
+
  $("outsideDetail").innerHTML=
   "床面 "+b.floor+"枚<br>立上 "+b.vertical+"枚";
 
  const reserve=Number($("reserve").value);
+
  $("reserveLabel").textContent=reserve;
+
  orderA=Math.ceil(a.total*(100+reserve)/100);
  orderB=Math.ceil(b.total*(100+reserve)/100);
+
  $("total").textContent=orderA+orderB+"枚";
+
  $("orderDetail").textContent=
   "室内 "+orderA+"枚 ／ 外部 "+orderB+"枚";
 }
 
 async function copyResult(){
- const text="タイル発注数量\n室内："+orderA+
+ const text=
+  "タイル発注数量\n室内："+orderA+
   "枚\n外部："+orderB+"枚\n合計："+(orderA+orderB)+
   "枚\n予備率："+$("reserve").value+"%";
+
  try{
   await navigator.clipboard.writeText(text);
   alert("コピーしました");
@@ -589,11 +995,16 @@ async function copyResult(){
 
 function saveImage(){
  if(!loaded)return;
- first=null;refresh();draw();
+
+ points=[];
+ refresh();draw();
+
  canvas.toBlob(async blob=>{
   if(!blob)return;
+
   const file=new File([blob],"tile-count.png",
    {type:"image/png"});
+
   if(navigator.canShare&&
    navigator.canShare({files:[file]})){
    try{
@@ -603,13 +1014,29 @@ function saveImage(){
     if(e.name==="AbortError")return;
    }
   }
+
   const url=URL.createObjectURL(blob);
   const a=document.createElement("a");
-  a.href=url;a.download="tile-count.png";
+
+  a.href=url;
+  a.download="tile-count.png";
+
   document.body.appendChild(a);
   a.click();a.remove();
+
   setTimeout(()=>URL.revokeObjectURL(url),30000);
  },"image/png");
+}
+
+function checkUpdate(){
+ if(marks.length&&
+  !confirm("未保存の集計が消えます。更新しますか？")){
+  return;
+ }
+
+ const url=new URL(location.href);
+ url.searchParams.set("update",Date.now());
+ location.replace(url.toString());
 }
 
 refresh();
