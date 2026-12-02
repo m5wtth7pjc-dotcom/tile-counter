@@ -1,1035 +1,619 @@
 
-
 <!DOCTYPE html>
-
 <html lang="ja">
-
 <head>
-
 <meta charset="UTF-8">
-
-<meta name="viewport" content="width=device-width, initial-scale=1">
-
-<title>Tile Counter</title>
-
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tile Counter 0.2</title>
 <style>
-
-* { box-sizing: border-box; }
-
-body {
-
-  margin: 0;
-
-  padding: 14px;
-
-  background: #10151d;
-
-  color: #f1f5f9;
-
-  font-family: -apple-system, sans-serif;
-
+*{box-sizing:border-box}
+body{
+ margin:0;padding:12px;background:#10151d;
+ color:#fff;font-family:-apple-system,sans-serif
 }
-
-h1 { font-size: 23px; margin: 0; }
-
-.sub { color: #94a3b8; font-size: 12px; }
-
-.panel {
-
-  background: #1c2532;
-
-  border-radius: 14px;
-
-  padding: 12px;
-
-  margin-top: 12px;
-
+h1{font-size:22px;margin:0}
+small{color:#94a3b8}
+.panel{
+ background:#1c2532;padding:10px;
+ border-radius:12px;margin-top:10px
 }
-
-.row {
-
-  display: flex;
-
-  gap: 7px;
-
-  margin: 7px 0;
-
-  flex-wrap: wrap;
-
+.row{display:flex;gap:6px;margin:7px 0}
+button,.file{
+ flex:1;border:1px solid #475569;
+ background:#293548;color:white;
+ border-radius:8px;padding:11px 5px;
+ font-size:13px;text-align:center
 }
-
-button, .fileButton {
-
-  border: 1px solid #465467;
-
-  border-radius: 9px;
-
-  background: #2c394a;
-
-  color: white;
-
-  padding: 12px 9px;
-
-  font-size: 14px;
-
-  text-align: center;
-
-  cursor: pointer;
-
-  flex: 1;
-
+.active{background:#2563eb!important}
+.file{background:#2563eb}
+input[type=file]{display:none}
+#viewer{
+ height:49vh;overflow:auto;
+ background:#080c12;border-radius:8px;
+ overscroll-behavior:contain
 }
-
-button.active {
-
-  background: #2563eb;
-
-  border-color: #60a5fa;
-
+canvas{display:block;touch-action:pan-x pan-y}
+#hint{padding:60px 10px;text-align:center;color:#94a3b8}
+.stats{display:flex;gap:8px}
+.stat{
+ flex:1;background:#111827;
+ border-radius:9px;padding:10px
 }
-
-.fileButton {
-
-  background: #2563eb;
-
-  display: block;
-
-}
-
-input[type="file"] { display: none; }
-
-#viewer {
-
-  width: 100%;
-
-  height: 48vh;
-
-  overflow: auto;
-
-  background: #080c12;
-
-  border-radius: 10px;
-
-  margin-top: 10px;
-
-  overscroll-behavior: contain;
-
-}
-
-canvas {
-
-  display: block;
-
-  touch-action: pan-x pan-y;
-
-}
-
-#hint {
-
-  padding: 65px 15px;
-
-  color: #94a3b8;
-
-  text-align: center;
-
-}
-
-.stats {
-
-  display: grid;
-
-  grid-template-columns: 1fr 1fr;
-
-  gap: 10px;
-
-}
-
-.stat {
-
-  background: #111827;
-
-  padding: 12px;
-
-  border-radius: 12px;
-
-}
-
-.number {
-
-  font-size: 30px;
-
-  font-weight: bold;
-
-  margin: 6px 0;
-
-}
-
-.purple { color: #c4a0ff; }
-
-.red { color: #ff9191; }
-
-.detail {
-
-  font-size: 12px;
-
-  color: #94a3b8;
-
-  line-height: 1.6;
-
-}
-
-.total {
-
-  font-size: 25px;
-
-  font-weight: bold;
-
-  color: #6ee7b7;
-
-}
-
-label { font-size: 13px; }
-
-input[type="range"] { width: 100%; }
-
-.danger { color: #fca5a5; }
-
+.num{font-size:28px;font-weight:bold;margin:4px 0}
+.purple{color:#c4a0ff}
+.red{color:#ff9191}
+.detail{font-size:12px;color:#a8b5c5;line-height:1.6}
+#status{font-size:13px;color:#93c5fd;margin:8px 0}
+input[type=range]{width:100%}
+#total{font-size:28px;color:#6ee7b7;font-weight:bold}
 </style>
-
 </head>
-
 <body>
-
 <h1>Tile Counter</h1>
-
-<div class="sub">外構材料拾い出し Ver.0.1</div>
+<small>Ver.0.2 Lightweight</small>
 
 <div class="panel">
+<div class="row">
+<label class="file">写真選択
+<input id="photo" type="file" accept="image/*">
+</label>
+<label class="file">カメラ
+<input id="camera" type="file"
+accept="image/*" capture="environment">
+</label>
+</div>
 
-  <div class="row">
+<div class="row">
+<button id="inside" onclick="setArea('inside')">
+室内（紫）
+</button>
+<button id="outside" onclick="setArea('outside')">
+外部（赤）
+</button>
+</div>
 
-    <label class="fileButton">
+<div class="row">
+<button id="auto" onclick="setMode('auto')">
+自動認識
+</button>
+<button id="manual" onclick="setMode('manual')">
+手動
+</button>
+<button id="remove" onclick="setMode('remove')">
+削除
+</button>
+</div>
 
-      写真を選択
+<div class="row">
+<button id="floor" onclick="setKind(0)">床面</button>
+<button id="rise1" onclick="setKind(1)">立上1段</button>
+<button id="rise2" onclick="setKind(2)">立上2段</button>
+<button id="rise3" onclick="setKind(3)">立上3段</button>
+</div>
 
-      <input id="photo" type="file" accept="image/*">
+<div class="row">
+<button onclick="zoomBy(0.8)">縮小 −</button>
+<button id="zoomLabel" onclick="resetZoom()">100%</button>
+<button onclick="zoomBy(1.25)">拡大 ＋</button>
+<button onclick="rotatePhoto()">90°回転</button>
+</div>
 
-    </label>
+<div id="status">写真を読み込んでください</div>
 
-    <label class="fileButton">
+<div id="viewer">
+<div id="hint">図面の写真を選択</div>
+<canvas id="canvas" hidden></canvas>
+</div>
 
-      カメラ撮影
+<div class="row">
+<button onclick="undo()">取り消し</button>
+<button onclick="clearAll()">全消去</button>
+</div>
 
-      <input id="camera" type="file"
-
-        accept="image/*" capture="environment">
-
-    </label>
-
-  </div>
-
-  <label>施工場所</label>
-
-  <div class="row">
-
-    <button id="inside" class="active"
-
-      onclick="setArea('inside')">室内（紫）</button>
-
-    <button id="outside"
-
-      onclick="setArea('outside')">外部（赤）</button>
-
-  </div>
-
-  <label>数える種類</label>
-
-  <div class="row">
-
-    <button id="floor" class="active"
-
-      onclick="setKind('floor',0)">床面</button>
-
-    <button id="step1"
-
-      onclick="setKind('rise',1)">立上1段</button>
-
-    <button id="step2"
-
-      onclick="setKind('rise',2)">立上2段</button>
-
-    <button id="step3"
-
-      onclick="setKind('rise',3)">立上3段</button>
-
-  </div>
-
-  <div class="row">
-
-    <button onclick="zoomBy(0.8)">− 縮小</button>
-
-    <button id="zoomReset"
-
-      onclick="resetZoom()">100%</button>
-
-    <button onclick="zoomBy(1.25)">＋ 拡大</button>
-
-  </div>
-
-  <div id="viewer">
-
-    <div id="hint">
-
-      写真を読み込んでください
-
-    </div>
-
-    <canvas id="canvas" hidden></canvas>
-
-  </div>
-
-  <div class="row">
-
-    <button onclick="undo()">↶ 取り消し</button>
-
-    <button id="deleteBtn"
-
-      onclick="toggleDelete()">削除モード</button>
-
-    <button class="danger"
-
-      onclick="clearMarks()">全消去</button>
-
-  </div>
-
-  <div id="modeText" class="detail">
-
-    室内・床面をカウント中
-
-  </div>
-
+<details>
+<summary>認識精度の調整</summary>
+<p class="detail">
+感度：<span id="senseLabel">50</span>
+</p>
+<input id="sensitivity" type="range"
+min="0" max="100" value="50"
+oninput="senseLabel.textContent=this.value">
+<p class="detail">
+目地の検出漏れが多い場合は感度を上げ、
+余計な線を拾う場合は下げてください。
+</p>
+</details>
 </div>
 
 <div class="panel">
+<div class="stats">
+<div class="stat">
+<div class="purple">室内タイル</div>
+<div class="num" id="insideTotal">0枚</div>
+<div class="detail" id="insideDetail"></div>
+</div>
+<div class="stat">
+<div class="red">外部タイル</div>
+<div class="num" id="outsideTotal">0枚</div>
+<div class="detail" id="outsideDetail"></div>
+</div>
+</div>
 
-  <div class="stats">
-
-    <div class="stat">
-
-      <div class="purple">室内タイル</div>
-
-      <div class="number" id="insideTotal">0枚</div>
-
-      <div class="detail" id="insideDetail">
-
-        床面 0枚<br>立上 0枚
-
-      </div>
-
-    </div>
-
-    <div class="stat">
-
-      <div class="red">外部タイル</div>
-
-      <div class="number" id="outsideTotal">0枚</div>
-
-      <div class="detail" id="outsideDetail">
-
-        床面 0枚<br>立上 0枚
-
-      </div>
-
-    </div>
-
-  </div>
-
-  <p>
-
-    予備率：<span id="reserveLabel">0</span>%
-
-  </p>
-
-  <input id="reserve" type="range"
-
-    min="0" max="20" value="0"
-
-    oninput="updateTotal()">
-
-  <div class="detail">予備込み発注数量</div>
-
-  <div id="grandTotal" class="total">0枚</div>
-
-  <div id="orderDetail" class="detail"></div>
-
-  <div class="row">
-
-    <button onclick="copyResult()">集計をコピー</button>
-
-    <button onclick="saveImage()">画像を保存</button>
-
-  </div>
-
+<p>予備率：<span id="reserveLabel">0</span>%</p>
+<input id="reserve" type="range"
+min="0" max="20" value="0"
+oninput="updateTotal()">
+<div class="detail">予備込み発注数量</div>
+<div id="total">0枚</div>
+<div id="orderDetail" class="detail"></div>
+<div class="row">
+<button onclick="copyResult()">集計コピー</button>
+<button onclick="saveImage()">画像保存</button>
+</div>
 </div>
 
 <p class="detail">
-
-  紫：室内床面　赤：外部床面<br>
-
-  青：室内立ち上がり　橙：外部立ち上がり<br>
-
-  立ち上がりの数字に付く ×2・×3 は段数です。<br>
-
-  写真は端末内で処理します。
-
+画像は端末内で処理します。<br>
+自動認識は床面の試験機能です。<br>
+発注前に必ず番号と目地を確認してください。
 </p>
 
 <script>
+const $=id=>document.getElementById(id);
+const canvas=$("canvas");
+const ctx=canvas.getContext("2d");
+const viewer=$("viewer");
 
-const canvas = document.getElementById("canvas");
+const base=document.createElement("canvas");
+const bc=base.getContext("2d");
 
-const ctx = canvas.getContext("2d");
+let loaded=false;
+let marks=[];
+let history=[];
+let area="inside";
+let mode="auto";
+let rise=0;
+let zoom=1;
+let first=null;
+let start=null;
+let orderA=0,orderB=0;
 
-const viewer = document.getElementById("viewer");
-
-let img = null;
-
-let marks = [];
-
-let history = [];
-
-let area = "inside";
-
-let kind = "floor";
-
-let steps = 0;
-
-let zoom = 1;
-
-let deleteMode = false;
-
-let pointerStart = null;
-
-let orderInside = 0;
-
-let orderOutside = 0;
-
-function loadPhoto(event) {
-
-  const file = event.target.files[0];
-
-  if (!file) return;
-
-  if (marks.length &&
-
-      !confirm("現在のカウントを消して写真を変更しますか？")) {
-
-    event.target.value = "";
-
-    return;
-
-  }
-
-  const url = URL.createObjectURL(file);
-
-  const newImage = new Image();
-
-  newImage.onload = function() {
-
-    img = newImage;
-
-    const scale = Math.min(
-
-      1, 2400 / Math.max(img.width, img.height)
-
-    );
-
-    canvas.width = Math.round(img.width * scale);
-
-    canvas.height = Math.round(img.height * scale);
-
-    marks = [];
-
-    history = [];
-
-    zoom = 1;
-
-    deleteMode = false;
-
-    canvas.hidden = false;
-
-    document.getElementById("hint").hidden = true;
-
-    resizeCanvas();
-
-    refreshMode();
-
-    redraw();
-
-    viewer.scrollTop = 0;
-
-    viewer.scrollLeft = 0;
-
-    URL.revokeObjectURL(url);
-
-  };
-
-  newImage.onerror = function() {
-
-    URL.revokeObjectURL(url);
-
-    alert("画像を読み込めません。JPEGやPNGをお試しください。");
-
-  };
-
-  newImage.src = url;
-
-  event.target.value = "";
-
+function message(t){
+ $("status").textContent=t;
 }
 
-document.getElementById("photo")
+function refresh(){
+ ["inside","outside"].forEach(id=>
+  $(id).classList.toggle("active",id===area));
+ ["auto","manual","remove"].forEach(id=>
+  $(id).classList.toggle("active",id===mode));
+ ["floor","rise1","rise2","rise3"].forEach((id,i)=>
+  $(id).classList.toggle("active",i===rise));
 
-  .addEventListener("change", loadPhoto);
-
-document.getElementById("camera")
-
-  .addEventListener("change", loadPhoto);
-
-function setArea(value) {
-
-  area = value;
-
-  deleteMode = false;
-
-  refreshMode();
-
+ if(!loaded){
+  message("写真を読み込んでください");
+ }else if(mode==="auto"){
+  message(first
+   ?"範囲の反対側をタップ"
+   :"自動認識：範囲の角をタップ");
+ }else if(mode==="remove"){
+  message("削除する番号をタップ");
+ }else{
+  message((area==="inside"?"室内":"外部")+
+   "・"+(rise?"立ち上がり"+rise+"段":"床面"));
+ }
 }
 
-function setKind(value, count) {
-
-  kind = value;
-
-  steps = count;
-
-  deleteMode = false;
-
-  refreshMode();
-
+function setArea(v){
+ area=v;first=null;refresh();draw();
+}
+function setMode(v){
+ mode=v;first=null;
+ if(v==="auto")rise=0;
+ refresh();draw();
+}
+function setKind(v){
+ rise=v;first=null;
+ if(v>0)mode="manual";
+ refresh();draw();
 }
 
-function refreshMode() {
+function loadPhoto(e){
+ const file=e.target.files[0];
+ if(!file)return;
+ if(marks.length&&!confirm("現在の集計を消去しますか？")){
+  e.target.value="";return;
+ }
+ const url=URL.createObjectURL(file);
+ const img=new Image();
 
-  ["inside", "outside"].forEach(id => {
+ img.onload=()=>{
+  const scale=Math.min(1,1800/Math.max(img.width,img.height));
+  base.width=Math.round(img.width*scale);
+  base.height=Math.round(img.height*scale);
+  bc.drawImage(img,0,0,base.width,base.height);
+  canvas.width=base.width;
+  canvas.height=base.height;
+  loaded=true;
+  marks=[];history=[];first=null;zoom=1;
+  canvas.hidden=false;
+  $("hint").hidden=true;
+  resize();refresh();draw();
+  viewer.scrollTop=0;viewer.scrollLeft=0;
+  URL.revokeObjectURL(url);
+ };
+ img.onerror=()=>{
+  URL.revokeObjectURL(url);
+  alert("JPEGまたはPNGをお試しください");
+ };
+ img.src=url;
+ e.target.value="";
+}
+$("photo").onchange=loadPhoto;
+$("camera").onchange=loadPhoto;
 
-    document.getElementById(id)
+function resize(){
+ if(!loaded)return;
+ const w=viewer.clientWidth*zoom;
+ canvas.style.width=w+"px";
+ canvas.style.height=w*canvas.height/canvas.width+"px";
+ $("zoomLabel").textContent=Math.round(zoom*100)+"%";
+}
+function zoomBy(n){
+ zoom=Math.max(1,Math.min(6,zoom*n));
+ resize();draw();
+}
+function resetZoom(){
+ zoom=1;resize();draw();
+}
+window.addEventListener("resize",()=>{resize();draw()});
 
-      .classList.toggle("active", id === area);
+function rotatePhoto(){
+ if(!loaded)return;
+ const old=document.createElement("canvas");
+ old.width=base.width;old.height=base.height;
+ old.getContext("2d").drawImage(base,0,0);
+ const h=base.height;
+ base.width=old.height;
+ base.height=old.width;
+ bc.save();
+ bc.translate(base.width,0);
+ bc.rotate(Math.PI/2);
+ bc.drawImage(old,0,0);
+ bc.restore();
 
+ function rotateMark(m){
+  return {...m,x:h-m.y,y:m.x};
+ }
+ marks=marks.map(rotateMark);
+ history=history.map(a=>a.map(rotateMark));
+ first=null;
+ canvas.width=base.width;
+ canvas.height=base.height;
+ resize();refresh();draw();
+}
+
+function remember(){
+ history.push(marks.map(m=>({...m})));
+ if(history.length>50)history.shift();
+}
+function undo(){
+ if(first){
+  first=null;refresh();draw();return;
+ }
+ if(history.length){
+  marks=history.pop();draw();
+ }
+}
+function clearAll(){
+ if(!confirm("すべての番号を消しますか？"))return;
+ remember();marks=[];first=null;refresh();draw();
+}
+function radius(){
+ return Math.max(5,10*canvas.width/
+ Math.max(1,canvas.clientWidth));
+}
+
+canvas.onpointerdown=e=>{
+ if(!loaded||!e.isPrimary)return;
+ start={x:e.clientX,y:e.clientY,id:e.pointerId};
+};
+canvas.onpointercancel=()=>{start=null};
+
+canvas.onpointerup=e=>{
+ if(!loaded||!start)return;
+ const s=start;start=null;
+ if(s.id!==e.pointerId)return;
+ if(Math.hypot(e.clientX-s.x,e.clientY-s.y)>8)return;
+
+ const r=canvas.getBoundingClientRect();
+ const x=(e.clientX-r.left)*canvas.width/r.width;
+ const y=(e.clientY-r.top)*canvas.height/r.height;
+
+ if(mode==="remove"){
+  let index=-1,d=radius()*2;
+  marks.forEach((m,i)=>{
+   const n=Math.hypot(m.x-x,m.y-y);
+   if(n<d){index=i;d=n}
   });
+  if(index>=0){
+   remember();marks.splice(index,1);draw();
+  }
+  return;
+ }
 
-  ["floor", "step1", "step2", "step3"]
+ if(mode==="manual"){
+  remember();marks.push({x,y,area,rise});draw();
+  return;
+ }
 
-    .forEach(id => {
+ if(!first){
+  first={x,y};refresh();draw();
+ }else{
+  const a=first;first=null;
+  detectGrid(a,{x,y});
+ }
+};
 
-      const selected = kind === "floor"
+function draw(){
+ updateTotal();
+ if(!loaded)return;
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.drawImage(base,0,0);
+ const r=radius();
+ const counts={inside:0,outside:0};
 
-        ? "floor" : "step" + steps;
+ marks.forEach(m=>{
+  counts[m.area]++;
+  ctx.fillStyle=m.rise
+   ?(m.area==="inside"?"#2563eb":"#ea580c")
+   :(m.area==="inside"?"#7c3aed":"#dc2626");
+  ctx.beginPath();
+  ctx.arc(m.x,m.y,r,0,Math.PI*2);
+  ctx.fill();
+  ctx.strokeStyle="white";
+  ctx.lineWidth=r*0.12;
+  ctx.stroke();
+  const text=counts[m.area]+(m.rise>1?"×"+m.rise:"");
+  ctx.fillStyle="white";
+  ctx.font="bold "+r*(text.length>2?0.8:1.1)+"px sans-serif";
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  ctx.fillText(text,m.x,m.y);
+ });
 
-      document.getElementById(id)
-
-        .classList.toggle("active", id === selected);
-
-    });
-
-  document.getElementById("deleteBtn")
-
-    .classList.toggle("active", deleteMode);
-
-  document.getElementById("modeText").textContent =
-
-    deleteMode
-
-    ? "削除したい番号をタップ"
-
-    : (area === "inside" ? "室内" : "外部")
-
-      + "・"
-
-      + (kind === "floor"
-
-        ? "床面"
-
-        : "立ち上がり" + steps + "段")
-
-      + "をカウント中";
-
+ if(first){
+  ctx.fillStyle="#38bdf8";
+  ctx.beginPath();
+  ctx.arc(first.x,first.y,r,0,Math.PI*2);
+  ctx.fill();
+ }
 }
 
-function resizeCanvas() {
+// 軽量な目地検出
+// 縦方向・横方向の線の濃さを集計する
+function findLines(score,sense){
+ const n=score.length;
+ const sorted=Array.from(score).sort((a,b)=>a-b);
+ const median=sorted[Math.floor(n/2)];
+ const max=sorted[n-1];
 
-  if (!img) return;
+ if(max<4||max-median<2)return [];
 
-  const width = viewer.clientWidth * zoom;
+ const threshold=median+
+  (max-median)*(0.78-0.0055*sense);
 
-  canvas.style.width = width + "px";
+ const lines=[];
+ let i=2;
 
-  canvas.style.height =
+ while(i<n-2){
+  if(score[i]<threshold){i++;continue}
+  let sum=0,weight=0;
+  const begin=i;
 
-    width * canvas.height / canvas.width + "px";
-
-  document.getElementById("zoomReset")
-
-    .textContent = Math.round(zoom * 100) + "%";
-
-}
-
-function zoomBy(value) {
-
-  zoom = Math.max(1, Math.min(6, zoom * value));
-
-  resizeCanvas();
-
-  redraw();
-
-}
-
-function resetZoom() {
-
-  zoom = 1;
-
-  resizeCanvas();
-
-  redraw();
-
-}
-
-window.addEventListener("resize", () => {
-
-  resizeCanvas();
-
-  redraw();
-
-});
-
-canvas.addEventListener("pointerdown", e => {
-
-  pointerStart = {
-
-    x: e.clientX,
-
-    y: e.clientY,
-
-    id: e.pointerId
-
-  };
-
-});
-
-canvas.addEventListener("pointercancel", () => {
-
-  pointerStart = null;
-
-});
-
-canvas.addEventListener("pointerup", e => {
-
-  if (!img || !pointerStart) return;
-
-  const start = pointerStart;
-
-  pointerStart = null;
-
-  if (start.id !== e.pointerId) return;
-
-  if (Math.hypot(
-
-    e.clientX - start.x,
-
-    e.clientY - start.y
-
-  ) > 8) return;
-
-  const rect = canvas.getBoundingClientRect();
-
-  const x =
-
-    (e.clientX - rect.left) / rect.width * canvas.width;
-
-  const y =
-
-    (e.clientY - rect.top) / rect.height * canvas.height;
-
-  if (deleteMode) {
-
-    deleteNearest(x, y);
-
-    return;
-
+  while(i<n-2&&score[i]>=threshold){
+   const v=Math.max(0.01,score[i]-median);
+   sum+=i*v;weight+=v;i++;
   }
 
+  // 太い壁などは除外する
+  if(i-begin<=Math.max(8,n*0.045)){
+   lines.push(sum/weight);
+  }
+ }
+
+ // 極端に近い線を統合する
+ const merged=[];
+ const gap=Math.max(5,n*0.012);
+ for(const p of lines){
+  const j=merged.length-1;
+  if(j>=0&&p-merged[j]<gap){
+   merged[j]=(merged[j]+p)/2;
+  }else{
+   merged.push(p);
+  }
+ }
+
+ return merged;
+}
+
+function detectGrid(a,b){
+ const x=Math.max(0,Math.floor(Math.min(a.x,b.x)));
+ const y=Math.max(0,Math.floor(Math.min(a.y,b.y)));
+ const w=Math.min(base.width-x,
+  Math.ceil(Math.abs(a.x-b.x)));
+ const h=Math.min(base.height-y,
+  Math.ceil(Math.abs(a.y-b.y)));
+
+ if(w<20||h<20){
+  message("範囲が小さすぎます");
+  draw();return;
+ }
+
+ const t0=performance.now();
+ const sample=document.createElement("canvas");
+
+ // 認識対象だけ縮小して処理
+ const scale=Math.min(1,600/Math.max(w,h));
+ const W=sample.width=Math.round(w*scale);
+ const H=sample.height=Math.round(h*scale);
+
+ if(W<8||H<8){
+  message("範囲が細すぎます");
+  draw();return;
+ }
+
+ const sc=sample.getContext("2d",{willReadFrequently:true});
+ sc.drawImage(base,x,y,w,h,0,0,W,H);
+ const data=sc.getImageData(0,0,W,H).data;
+ const gray=new Uint8Array(W*H);
+
+ for(let i=0,j=0;i<data.length;i+=4,j++){
+  gray[j]=(data[i]*77+data[i+1]*150+
+   data[i+2]*29)>>8;
+ }
+
+ const vertical=new Float32Array(W);
+ const horizontal=new Float32Array(H);
+
+ // 線の両側と中央の明るさの差を調べる
+ for(let yy=3;yy<H-3;yy++){
+  for(let xx=3;xx<W-3;xx++){
+   const p=yy*W+xx;
+   const c=gray[p];
+
+   const dx=(gray[p-2]+gray[p+2])/2-c;
+   const dy=(gray[p-W*2]+gray[p+W*2])/2-c;
+
+   if(dx>5)vertical[xx]+=Math.min(dx,100);
+   if(dy>5)horizontal[yy]+=Math.min(dy,100);
+  }
+ }
+
+ for(let i=0;i<W;i++)vertical[i]/=H;
+ for(let i=0;i<H;i++)horizontal[i]/=W;
+
+ const sense=Number($("sensitivity").value);
+ const vx=findLines(vertical,sense);
+ const hy=findLines(horizontal,sense);
+
+ if(!vx.length||!hy.length){
+  message("目地を検出できません。範囲・感度を調整してください");
+  draw();return;
+ }
+
+ // 選択範囲の端をタイルの境界にする
+ const xs=[0,...vx.filter(p=>p>5&&p<W-5),W];
+ const ys=[0,...hy.filter(p=>p>5&&p<H-5),H];
+
+ const cols=xs.length-1;
+ const rows=ys.length-1;
+
+ if(cols*rows>400){
+  message("検出数が多すぎます。感度を下げてください");
+  draw();return;
+ }
+
+ const found=[];
+
+ for(let r=0;r<rows;r++){
+  for(let c=0;c<cols;c++){
+   const px=x+(xs[c]+xs[c+1])/2*w/W;
+   const py=y+(ys[r]+ys[r+1])/2*h/H;
+
+   // 重複登録を抑える
+   const limit=Math.min(
+    (xs[c+1]-xs[c])*w/W,
+    (ys[r+1]-ys[r])*h/H
+   )*0.45;
+
+   if(!marks.some(m=>m.area===area&&m.rise===0&&
+    Math.hypot(m.x-px,m.y-py)<limit)){
+    found.push({x:px,y:py,area,rise:0});
+   }
+  }
+ }
+
+ if(found.length){
   remember();
+  marks.push(...found);
+ }
 
-  marks.push({
+ draw();
 
-    x, y, area, kind, steps
-
-  });
-
-  redraw();
-
-});
-
-function remember() {
-
-  history.push(marks.map(m => ({...m})));
-
-  if (history.length > 100) history.shift();
-
+ const elapsed=Math.round(performance.now()-t0);
+ message("候補 "+cols+"列×"+rows+"列／"+
+  found.length+"枚追加・"+elapsed+"ms（要確認）");
 }
 
-function markerRadius() {
-
-  return Math.max(
-
-    8, canvas.width * 11 / Math.max(1, canvas.clientWidth)
-
-  );
-
+function calculate(target){
+ let floor=0,vertical=0;
+ marks.forEach(m=>{
+  if(m.area!==target)return;
+  if(m.rise===0)floor++;
+  else vertical+=m.rise*(target==="inside"?0.5:1);
+ });
+ return {floor,vertical,total:Math.ceil(floor+vertical)};
 }
 
-function redraw() {
+function updateTotal(){
+ const a=calculate("inside");
+ const b=calculate("outside");
+ $("insideTotal").textContent=a.total+"枚";
+ $("outsideTotal").textContent=b.total+"枚";
+ $("insideDetail").innerHTML=
+  "床面 "+a.floor+"枚<br>立上 "+a.vertical+"枚";
+ $("outsideDetail").innerHTML=
+  "床面 "+b.floor+"枚<br>立上 "+b.vertical+"枚";
 
-  if (!img) {
+ const reserve=Number($("reserve").value);
+ $("reserveLabel").textContent=reserve;
+ orderA=Math.ceil(a.total*(100+reserve)/100);
+ orderB=Math.ceil(b.total*(100+reserve)/100);
+ $("total").textContent=orderA+orderB+"枚";
+ $("orderDetail").textContent=
+  "室内 "+orderA+"枚 ／ 外部 "+orderB+"枚";
+}
 
-    updateTotal();
+async function copyResult(){
+ const text="タイル発注数量\n室内："+orderA+
+  "枚\n外部："+orderB+"枚\n合計："+(orderA+orderB)+
+  "枚\n予備率："+$("reserve").value+"%";
+ try{
+  await navigator.clipboard.writeText(text);
+  alert("コピーしました");
+ }catch{
+  prompt("集計内容",text);
+ }
+}
 
+function saveImage(){
+ if(!loaded)return;
+ first=null;refresh();draw();
+ canvas.toBlob(async blob=>{
+  if(!blob)return;
+  const file=new File([blob],"tile-count.png",
+   {type:"image/png"});
+  if(navigator.canShare&&
+   navigator.canShare({files:[file]})){
+   try{
+    await navigator.share({files:[file]});
     return;
-
+   }catch(e){
+    if(e.name==="AbortError")return;
+   }
   }
-
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-  const radius = markerRadius();
-
-  const counts = {
-
-    inside: 0,
-
-    outside: 0
-
-  };
-
-  marks.forEach(m => {
-
-    counts[m.area]++;
-
-    let color;
-
-    if (m.kind === "floor") {
-
-      color = m.area === "inside"
-
-        ? "#7c3aed" : "#dc2626";
-
-    } else {
-
-      color = m.area === "inside"
-
-        ? "#2563eb" : "#ea580c";
-
-    }
-
-    ctx.beginPath();
-
-    ctx.arc(m.x, m.y, radius, 0, Math.PI * 2);
-
-    ctx.fillStyle = color;
-
-    ctx.fill();
-
-    ctx.lineWidth = radius * 0.13;
-
-    ctx.strokeStyle = "#ffffff";
-
-    ctx.stroke();
-
-    let text = String(counts[m.area]);
-
-    if (m.kind === "rise" && m.steps > 1) {
-
-      text += "×" + m.steps;
-
-    }
-
-    ctx.fillStyle = "#ffffff";
-
-    ctx.textAlign = "center";
-
-    ctx.textBaseline = "middle";
-
-    ctx.font = "bold " +
-
-      radius * (text.length > 2 ? 0.75 : 1.05)
-
-      + "px sans-serif";
-
-    ctx.fillText(text, m.x, m.y);
-
-  });
-
-  updateTotal();
-
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download="tile-count.png";
+  document.body.appendChild(a);
+  a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+ },"image/png");
 }
 
-function toggleDelete() {
-
-  deleteMode = !deleteMode;
-
-  refreshMode();
-
-}
-
-function deleteNearest(x, y) {
-
-  let index = -1;
-
-  let distance = markerRadius() * 2;
-
-  marks.forEach((m, i) => {
-
-    const d = Math.hypot(m.x - x, m.y - y);
-
-    if (d < distance) {
-
-      distance = d;
-
-      index = i;
-
-    }
-
-  });
-
-  if (index !== -1) {
-
-    remember();
-
-    marks.splice(index, 1);
-
-    redraw();
-
-  }
-
-}
-
-function undo() {
-
-  if (history.length) {
-
-    marks = history.pop();
-
-    redraw();
-
-  }
-
-}
-
-function clearMarks() {
-
-  if (!marks.length) return;
-
-  if (!confirm("番号をすべて消去しますか？")) return;
-
-  remember();
-
-  marks = [];
-
-  redraw();
-
-}
-
-function calculate(target) {
-
-  let floor = 0;
-
-  let rise = 0;
-
-  marks.forEach(m => {
-
-    if (m.area !== target) return;
-
-    if (m.kind === "floor") {
-
-      floor++;
-
-    } else {
-
-      rise += m.steps *
-
-        (target === "inside" ? 0.5 : 1);
-
-    }
-
-  });
-
-  return {
-
-    floor,
-
-    rise,
-
-    total: Math.ceil(floor + rise)
-
-  };
-
-}
-
-function updateTotal() {
-
-  const a = calculate("inside");
-
-  const b = calculate("outside");
-
-  document.getElementById("insideTotal")
-
-    .textContent = a.total + "枚";
-
-  document.getElementById("outsideTotal")
-
-    .textContent = b.total + "枚";
-
-  document.getElementById("insideDetail")
-
-    .innerHTML =
-
-      "床面 " + a.floor + "枚<br>立上 " + a.rise + "枚";
-
-  document.getElementById("outsideDetail")
-
-    .innerHTML =
-
-      "床面 " + b.floor + "枚<br>立上 " + b.rise + "枚";
-
-  const reserve =
-
-    Number(document.getElementById("reserve").value);
-
-  document.getElementById("reserveLabel")
-
-    .textContent = reserve;
-
-  orderInside = Math.ceil(a.total * (1 + reserve / 100));
-
-  orderOutside = Math.ceil(b.total * (1 + reserve / 100));
-
-  document.getElementById("grandTotal")
-
-    .textContent = orderInside + orderOutside + "枚";
-
-  document.getElementById("orderDetail")
-
-    .textContent =
-
-      "室内 " + orderInside + "枚 ／ 外部 "
-
-      + orderOutside + "枚";
-
-}
-
-async function copyResult() {
-
-  const text =
-
-    "タイル発注数量\n室内：" + orderInside
-
-    + "枚\n外部：" + orderOutside
-
-    + "枚\n合計：" + (orderInside + orderOutside)
-
-    + "枚\n予備率："
-
-    + document.getElementById("reserve").value + "%";
-
-  try {
-
-    await navigator.clipboard.writeText(text);
-
-    alert("集計をコピーしました");
-
-  } catch {
-
-    prompt("集計内容をコピーしてください", text);
-
-  }
-
-}
-
-function saveImage() {
-
-  if (!img) {
-
-    alert("写真を読み込んでください");
-
-    return;
-
-  }
-
-  canvas.toBlob(async blob => {
-
-    if (!blob) return;
-
-    const file = new File(
-
-      [blob], "tile-count.png", {type: "image/png"}
-
-    );
-
-    if (navigator.canShare &&
-
-        navigator.canShare({files: [file]})) {
-
-      try {
-
-        await navigator.share({files: [file]});
-
-        return;
-
-      } catch (e) {
-
-        if (e.name === "AbortError") return;
-
-      }
-
-    }
-
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-
-    a.href = url;
-
-    a.download = "tile-count.png";
-
-    document.body.appendChild(a);
-
-    a.click();
-
-    a.remove();
-
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-
-  }, "image/png");
-
-}
-
-refreshMode();
-
+refresh();
 updateTotal();
-
 </script>
-
 </body>
-
 </html>
