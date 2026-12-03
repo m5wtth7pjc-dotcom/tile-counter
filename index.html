@@ -1,11 +1,13 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tile Counter 0.10</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tile Counter 0.11</title><style>
 *{box-sizing:border-box}body{margin:0;padding:12px;background:#10151d;color:#fff;font:14px -apple-system,sans-serif}h1{margin:0;font-size:23px}small,p{color:#a8b5c5}.panel{background:#1c2532;padding:10px;border-radius:12px;margin:10px 0}.row{display:flex;gap:6px;margin:7px 0;flex-wrap:wrap}button,.file{flex:1;background:#293548;color:white;border:1px solid #475569;border-radius:8px;padding:12px 6px;text-align:center;font-size:14px}.active,.file{background:#2563eb}input[type=file]{display:none}#viewer{height:49vh;overflow:auto;background:#080c12;border-radius:8px;overscroll-behavior:contain}canvas{display:block;touch-action:pan-x pan-y}#status{color:#93c5fd;min-height:24px}#hint{padding:50px;text-align:center;color:#aaa}.stat{flex:1;background:#111827;border-radius:9px;padding:12px}.num{font-size:28px;font-weight:bold}input[type=range]{width:100%}#total{font-size:26px;color:#6ee7b7}button[hidden],canvas[hidden]{display:none}
-input[type=number]{width:76px;padding:8px;background:#10151d;color:white;border:1px solid #64748b;border-radius:6px;font-size:16px}#calInfo{color:#a7f3d0;margin:8px 0}#riserList{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px;margin:8px 0}#riserList button,.riserButtons button{min-height:44px}#riserEditor{border-top:1px solid #475569;padding-top:8px}#riserHeight{width:95px}[hidden]{display:none!important}</style></head><body><h1>Tile Counter</h1><small>Ver.0.10 半枚・自由多角形・立ち上がり</small><div class="panel"><div class="row"><label class="file">写真選択<input id="photo" type="file" accept="image/*"></label><label class="file">カメラ<input id="camera" type="file" accept="image/*" capture="environment"></label></div><div class="row"><button data-area="inside">室内（紫）</button><button data-area="outside">外部（赤）</button></div><div class="row"><button data-mode="rect">割付・四角</button><button data-mode="poly">自由範囲（多角形）</button><button data-mode="manual">手動</button><button data-mode="remove">削除</button></div><div class="row"><button data-mode="scale">見本1枚指定</button><button onclick="autoReset()">見本自動</button><button data-mode="origin">割付起点</button><button data-mode="riserAdd">段差を追加</button><button data-mode="riserSelect">立上線を編集</button></div><div id="calInfo">見本未設定（範囲指定で自動探索）</div><div class="row"><label>本体 mm <input id="tile" type="number" min="1" max="5000" value="300"></label><label>目地 mm <input id="joint" type="number" min="0" max="50" value="4"></label></div><div class="row"><button data-rise="0">床面</button><button data-rise="1">手動立上1段</button><button data-rise="2">手動立上2段</button><button data-rise="3">手動立上3段</button></div><div class="row"><button onclick="zoomBy(.8)">縮小 −</button><button id="zoom" onclick="zoom=1;resize()">100%</button><button onclick="zoomBy(1.25)">拡大 ＋</button><button onclick="rotate()">90°回転</button></div><label><input type="checkbox" id="halfManual"> 手動床面を半枚にする</label><div id="status">写真を読み込んでください</div><div id="viewer"><div id="hint">図面の写真を選択</div><canvas id="canvas" hidden></canvas></div><details id="riserPanel" open><summary>立ち上がりの線・枚数</summary>
+input[type=number]{width:76px;padding:8px;background:#10151d;color:white;border:1px solid #64748b;border-radius:6px;font-size:16px}#calInfo{color:#a7f3d0;margin:8px 0}#riserList{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px;margin:8px 0}#riserList button,.riserButtons button{min-height:44px}#riserEditor{border-top:1px solid #475569;padding-top:8px}#riserHeight{width:95px}[hidden]{display:none!important}.wallControls{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}.wallControls label{min-height:34px;display:flex;align-items:center;gap:4px}#wallSummary{color:#fcd34d;margin:8px 0}#edgeLevels label{display:block}#edgeLevels input{width:88px;padding:8px;font-size:16px;border-radius:6px}.reviewRiser{border-color:#fbbf24}</style></head><body><h1>Tile Counter</h1><small>Ver.0.11 基礎の自動除外（試験版）</small><div class="panel"><div class="row"><label class="file">写真選択<input id="photo" type="file" accept="image/*"></label><label class="file">カメラ<input id="camera" type="file" accept="image/*" capture="environment"></label></div><div class="row"><button data-area="inside">室内（紫）</button><button data-area="outside">外部（赤）</button></div><div class="row"><button data-mode="rect">割付・四角</button><button data-mode="poly">自由範囲（多角形）</button><button data-mode="manual">手動</button><button data-mode="remove">削除</button></div><div class="row"><button data-mode="scale">見本1枚指定</button><button onclick="autoReset()">見本自動</button><button data-mode="origin">割付起点</button><button data-mode="riserAdd">段差を追加</button><button data-mode="riserSelect">立上線を編集</button></div><div id="calInfo">見本未設定（範囲指定で自動探索）</div><div class="row"><label>本体 mm <input id="tile" type="number" min="1" max="5000" value="300"></label><label>目地 mm <input id="joint" type="number" min="0" max="50" value="4"></label></div><div class="row"><button data-rise="0">床面</button><button data-rise="1">手動立上1段</button><button data-rise="2">手動立上2段</button><button data-rise="3">手動立上3段</button></div><div class="row"><button onclick="zoomBy(.8)">縮小 −</button><button id="zoom" onclick="zoom=1;resize()">100%</button><button onclick="zoomBy(1.25)">拡大 ＋</button><button onclick="rotate()">90°回転</button></div><label><input type="checkbox" id="halfManual"> 手動床面を半枚にする</label><div id="status">写真を読み込んでください</div><div id="viewer"><div id="hint">図面の写真を選択</div><canvas id="canvas" hidden></canvas></div><details id="riserPanel" open><summary>立ち上がりの線・枚数</summary>
 <p>範囲確定で外周を1段分として追加します。基礎など不要な辺は「除外」。外部で高さが違う辺や内側の段差は、図面を見て変更してください。</p>
 <label><input id="showRisers" type="checkbox" checked onchange="draw()"> 図面に立ち上がり線を表示</label>
-<div id="riserList"></div><div id="riserEditor" hidden><strong id="riserInfo"></strong>
+<div class="wallControls"><label><input id="autoWall" type="checkbox" checked onchange="draw()"> 基礎らしい辺を自動除外</label><label><input id="snapRisers" type="checkbox"> 段差の端を近くの角・既存端点に合わせる</label></div>
+<div id="wallSummary" aria-live="polite"></div><div id="riserList"></div><div id="riserEditor" hidden><strong id="riserInfo"></strong>
 <div class="row riserButtons"><button type="button" data-riserrow="0" onclick="setRiserRows(0)">除外</button><button type="button" data-riserrow="1" onclick="setRiserRows(1)">1段分</button><button type="button" data-riserrow="2" onclick="setRiserRows(2)">2段分</button><button type="button" data-riserrow="3" onclick="setRiserRows(3)">3段分</button></div>
 <div id="riserHeightBox" class="row"><label>高低差 mm <input id="riserHeight" type="number" min="0" max="9000" step="any" inputmode="decimal" required></label><button type="button" onclick="applyRiserHeight()">高低差を反映</button></div>
+<details id="edgeLevels"><summary>図面にある2つの高さから計算</summary><div class="row"><label>片側 mm <input id="levelA" type="text" placeholder="+320" aria-label="片側の高さ"></label><label>反対側 mm <input id="levelB" type="text" placeholder="−160" aria-label="反対側の高さ"></label><button type="button" onclick="applyEdgeLevels()">差を計算・反映</button></div></details>
 <div class="row"><button id="deleteRiser" type="button" onclick="deleteRiser()" hidden>追加した段差線を削除</button></div></div>
 <small>手動立上（点で数える従来機能）は別加算です。同じ箇所を線と点で重ねて数えないでください。</small></details>
 <div class="row"><button id="finish" onclick="finish()" hidden>範囲確定・計算</button></div><div class="row"><button onclick="undo()">取り消し</button><button onclick="clearAll()">全消去</button></div><details><summary>割付・表示の調整</summary><p>起点からのずらし量（mm）</p><div class="row"><label>横 <input id="offX" type="number" value="0"></label><label>縦 <input id="offY" type="number" value="0"></label></div><p>番号サイズ</p><input type="range" id="size" min="4" max="14" value="7" oninput="draw()"><div class="row"><button onclick="retry()">前回範囲を再計算</button><button onclick="origin=null;draw();msg('起点を範囲端に戻しました')">起点リセット</button></div><small>起点指定後はその点をタイルの左上として割付。再計算は直前の床面範囲のみ。</small></details></div><div class="panel"><div class="row"><div class="stat"><span style="color:#c4a0ff">室内タイル</span><div class="num" id="aTotal">0枚</div><small id="aDetail"></small></div><div class="stat"><span style="color:#ff9191">外部タイル</span><div class="num" id="bTotal">0枚</div><small id="bDetail"></small></div></div><p>予備率：<span id="reserveText">0</span>%</p><input id="reserve" type="range" min="0" max="20" value="0" oninput="totals()"><div>予備込み発注数量</div><strong id="total">0枚</strong><p id="order"></p><div class="row"><button onclick="copyResult()">集計コピー</button><button onclick="saveImage()">画像保存</button></div></div><button onclick="update()">最新版を開く</button><p>画像は端末内で処理。見本タイルによる推定割付です。見本自動は試験機能です。写真の遠近歪み、実際の割付・段差を確認してください。切り物は幅または高さが半分未満なら0.5枚、その他は1枚。微小な境界誤差（面積1.5%未満）は除外。斜め切りは外接寸法で安全側に概算します。黄色は半枚。室内外は手動指定。</p><script>
@@ -25,7 +27,7 @@ function undo(){if(points.length){points.pop();refresh();return}if(history.lengt
 function clearAll(){if(confirm('番号と立ち上がり線をすべて消去しますか？')){remember();marks=[];risers=[];selectedRiser=null;points=[];last=null;sampleReturn=null;refresh()}}
 function radius(){return Math.max(3,+$('size').value*canvas.width/Math.max(1,canvas.clientWidth))}
 function draw(){totals();updateRisers();if(!loaded)return;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(base,0,0);const r=radius(),count={inside:0,outside:0};for(const m of marks){const text=String(++count[m.area])+(m.rise>1?'×'+m.rise:m.weight===.5?'½':'');ctx.beginPath();ctx.arc(m.x,m.y,r,0,Math.PI*2);ctx.fillStyle=m.rise?(m.area==='inside'?'#2563eb':'#ea580c'):(m.weight===.5?'#ca8a04':m.area==='inside'?'#7c3aed':'#dc2626');ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=r*.12;ctx.stroke();ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+r*(text.length>2?.75:1.1)+'px sans-serif';ctx.fillText(text,m.x,m.y)}drawRisers(r);if(calibration){ctx.strokeStyle='#34d399';ctx.lineWidth=r*.35;ctx.beginPath();ctx.rect(Math.min(calibration.a.x,calibration.b.x),Math.min(calibration.a.y,calibration.b.y),Math.abs(calibration.b.x-calibration.a.x),Math.abs(calibration.b.y-calibration.a.y));ctx.stroke()}if(origin){ctx.strokeStyle='#38bdf8';ctx.lineWidth=r*.3;ctx.strokeRect(origin.x-r,origin.y-r,r*2,r*2)}if(points.length){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));if(mode==='poly'&&points.length>=3)ctx.closePath();ctx.strokeStyle='#38bdf8';ctx.lineWidth=r*.4;ctx.stroke();for(const p of points){ctx.beginPath();ctx.arc(p.x,p.y,r*.7,0,Math.PI*2);ctx.fillStyle='#38bdf8';ctx.fill()}}}
-canvas.onpointerdown=e=>{if(loaded&&e.isPrimary)start={x:e.clientX,y:e.clientY,id:e.pointerId}};canvas.onpointercancel=()=>start=null;canvas.onpointerup=e=>{if(!start)return;const a=start;start=null;if(a.id!==e.pointerId||Math.hypot(a.x-e.clientX,a.y-e.clientY)>8)return;const r=canvas.getBoundingClientRect(),p={x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height};if(mode==='riserSelect'){pickRiser(p);return}if(mode==='scale'||mode==='riserAdd'){points.push(p);if(points.length===2){const [a,b]=points;points=[];if(mode==='scale')setScale(a,b);else addRiser(a,b)}else refresh();return}if(mode==='origin'){origin=p;points=[];mode='rect';refresh();return}if(mode==='manual'){remember();marks.push({...p,area,rise,weight:!rise&&$('halfManual').checked?.5:1});draw()}else if(mode==='remove'){let i=-1,d=radius()*2;marks.forEach((m,j)=>{const q=Math.hypot(m.x-p.x,m.y-p.y);if(q<d){d=q;i=j}});if(i>=0){remember();marks.splice(i,1);draw()}}else{if(points.length>=100){msg('最大100点です。範囲確定を押してください');return}points.push(p);if(mode==='rect'&&points.length===2){const [a,b]=points;const fr=calibration?frame():{f:p=>p,inv:p=>p},u=fr.f(a),v=fr.f(b),l=Math.min(u.x,v.x),r=Math.max(u.x,v.x),t=Math.min(u.y,v.y),d=Math.max(u.y,v.y);points=[{x:l,y:t},{x:r,y:t},{x:r,y:d},{x:l,y:d}].map(fr.inv);finish()}else refresh()}};
+canvas.onpointerdown=e=>{if(loaded&&e.isPrimary)start={x:e.clientX,y:e.clientY,id:e.pointerId}};canvas.onpointercancel=()=>start=null;canvas.onpointerup=e=>{if(!start)return;const a=start;start=null;if(a.id!==e.pointerId||Math.hypot(a.x-e.clientX,a.y-e.clientY)>8)return;const r=canvas.getBoundingClientRect(),p={x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height};if(mode==='riserSelect'){pickRiser(p);return}if(mode==='scale'||mode==='riserAdd'){points.push(mode==='riserAdd'?snapRiserPoint(p):p);if(points.length===2){const [a,b]=points;points=[];if(mode==='scale')setScale(a,b);else addRiser(a,b)}else refresh();return}if(mode==='origin'){origin=p;points=[];mode='rect';refresh();return}if(mode==='manual'){remember();marks.push({...p,area,rise,weight:!rise&&$('halfManual').checked?.5:1});draw()}else if(mode==='remove'){let i=-1,d=radius()*2;marks.forEach((m,j)=>{const q=Math.hypot(m.x-p.x,m.y-p.y);if(q<d){d=q;i=j}});if(i>=0){remember();marks.splice(i,1);draw()}}else{if(points.length>=100){msg('最大100点です。範囲確定を押してください');return}points.push(p);if(mode==='rect'&&points.length===2){const [a,b]=points;const fr=calibration?frame():{f:p=>p,inv:p=>p},u=fr.f(a),v=fr.f(b),l=Math.min(u.x,v.x),r=Math.max(u.x,v.x),t=Math.min(u.y,v.y),d=Math.max(u.y,v.y);points=[{x:l,y:t},{x:r,y:t},{x:r,y:d},{x:l,y:d}].map(fr.inv);finish()}else refresh()}};
 function finish(){if(points.length<3){msg('3点以上指定してください');return}const p=points; if(!validPolygon(p)){msg('範囲の線が交差しています。角を外周順に指定してください');return}if(!calibration&&!autoSample(p)){if(mode==='rect'){mode='poly';}refresh();msg('見本を自動検出できません。見本1枚指定で対角2点をタップ（範囲は保持します）');return}points=[];scan(p,area,null,mode==='rect')}
 function validPolygon(p){
  const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
@@ -96,15 +98,111 @@ function addRiser(a,b){
  risers.push({id:'s'+id,slot,label:'段差 '+(slot+1),internal:true,area,a,b,mm,pitch:calibration.mm,rows:1});
  selectRiser('s'+id);
 }
+// Look for a broad, neutral dark band running along the OUTSIDE of the selected
+// polygon. Colored markup, thin ink and isolated intersections are not evidence.
+function wallRaster(poly,pitch){
+ if(pitch<10||!base.width||!base.height)return null;
+ const r=box(poly),pad=pitch*.95+3;
+ const x=Math.max(0,Math.floor(r.x0-pad)),y=Math.max(0,Math.floor(r.y0-pad));
+ const w=Math.min(base.width,Math.ceil(r.x1+pad))-x,h=Math.min(base.height,Math.ceil(r.y1+pad))-y;
+ if(w<1||h<1)return null;
+ try{
+  const d=bc.getImageData(x,y,w,h).data;
+  return (X,Y)=>{
+   const a=Math.round(X)-x,b=Math.round(Y)-y;
+   if(a<0||b<0||a>=w||b>=h)return null;
+   const i=(b*w+a)*4,R=d[i],G=d[i+1],B=d[i+2];
+   if(d[i+3]<200)return null;
+   return [.299*R+.587*G+.114*B,Math.max(R,G,B)-Math.min(R,G,B)];
+  };
+ }catch{return null}
+}
+function wallEvidence(a,b,sign,pitch,read){
+ if(!read||pitch<10)return null;
+ const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);
+ if(L<pitch*.7)return null;
+ const nx=sign*dy/L,ny=-sign*dx/L;
+ const count=Math.max(26,Math.min(82,Math.ceil(L/(pitch*.075))));
+ const rows=[],step=Math.max(1,pitch*.018),look=[];
+ for(let z=-.29*pitch;z<=.86*pitch+1e-8;z+=step)look.push(z);
+ for(let i=0;i<count;i++){
+  const t=.035+.93*(i+.5)/count,x=a.x+dx*t,y=a.y+dy*t;
+  const samples=look.map(z=>read(x+nx*z,y+ny*z));
+  const vals=samples.filter(Boolean).map(v=>v[0]).sort((a,b)=>a-b);
+  if(vals.length<samples.length*.78){rows.push([]);continue}
+  const hi=vals[Math.floor((vals.length-1)*.75)];
+  const cut=Math.min(126,hi-Math.max(34,hi*.23));
+  const runs=[];
+  for(let j=0;j<samples.length;){
+   const good=(v)=>v&&v[0]<=cut&&v[1]<=48;
+   if(!good(samples[j])){j++;continue}
+   const start=j;while(j<samples.length&&good(samples[j]))j++;
+   const from=look[start]-step*.5,to=look[j-1]+step*.5;
+   if(to-from>=Math.max(3.5,pitch*.046)&&to>=pitch*.018&&from<=pitch*.28){
+    runs.push({from,to});
+   }
+  }
+  rows.push(runs);
+ }
+ let best=null;
+ for(let z=-.03;z<=.23;z+=.018){
+  let hits=0,gap=0,maxGap=0,endA=0,endB=0,out=0;
+  for(let j=0;j<count;j++){
+   const r=rows[j].find(r=>r.from<=z*pitch+pitch*.035&&r.to>=z*pitch-pitch*.035);
+   if(r){hits++;gap=0;if(j<count*.18)endA++;if(j>=count*.82)endB++;if(r.to>pitch*.065)out++}
+   else {gap++;maxGap=Math.max(gap,maxGap)}
+  }
+  const nEnd=Math.ceil(count*.18),covers=hits/count;
+  const s=covers+.10*Math.min(endA,endB)/nEnd+.06*out/count-.12*maxGap/count;
+  if(!best||s>best.s)best={s,covers,endA:endA/nEnd,endB:endB/Math.max(1,count-Math.ceil(count*.82)),outside:out/count,gap:maxGap/count};
+ }
+ if(best.covers>=.94&&best.gap<=.055&&best.endA>=.79&&best.endB>=.79&&best.outside>=.74)return 'excluded';
+ if(best.covers>=.58&&best.outside>=.34)return 'check';
+ return null;
+}
+function batchWallEvidence(poly,pitch){
+ const sign=Math.sign(poly.reduce((s,a,i)=>{const b=poly[(i+1)%poly.length];return s+a.x*b.y-b.x*a.y},0));
+ const read=sign?wallRaster(poly,pitch):null;
+ return poly.map((a,i)=>wallEvidence(a,poly[(i+1)%poly.length],sign,pitch,read));
+}
+
+function wallMode(e){
+ if(e.area!=='outside'||e.internal||e.edited||!$('autoWall').checked)return null;
+ return e.wall??null;
+}
+function snapRiserPoint(p){
+ if(!$('snapRisers').checked||!calibration)return p;
+ const max=Math.min(canvas.width/Math.max(1,canvas.clientWidth)*12, calibration.k*75);
+ let best=p,d=max;
+ for(const e of risers){
+  if(e.area!==area)continue;
+  for(const q of [e.a,e.b]){
+   if(points.length&&lengthPx(points[0],q)<2)continue;
+   const t=lengthPx(p,q);if(t<d){best=q;d=t}
+  }
+ }
+ return best;
+}
+function parseLevel(s){
+ const v=s.normalize('NFKC').trim().replace(/[−–—]/g,'-');
+ if(/^±0(?:\.0+)?$/.test(v))return 0;
+ return /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(v)?Number(v):NaN;
+}
+function applyEdgeLevels(){
+ const a=parseLevel($('levelA').value),b=parseLevel($('levelB').value),mm=Math.abs(a-b);
+ if(!Number.isFinite(mm)||mm>9000){msg('両側の高さを mm で入力してください（例：+320 と −160）');return}
+ setRiserRows(verticalRows(mm),mm);
+}
 function syncRiserRegion(poly,target,id,replace,pitch){
  const old=replace===null?[]:risers.filter(e=>e.batch===replace);
+ const wall=target==='outside'?batchWallEvidence(poly,pitch*calibration.k):[];
  if(replace!==null)risers=risers.filter(e=>e.batch!==replace);
  for(let i=0;i<poly.length;i++){
   const a=poly[i],b=poly[(i+1)%poly.length],mm=lengthPx(a,b)/calibration.k;
   if(mm<1)continue;
   const prev=old.find(e=>e.edge===i);
   risers.push({id:prev?.id??'o'+id+'-'+i,batch:id,edge:i,label:'外周 '+id+'-'+(i+1),
-   internal:false,area:target,a,b,mm,pitch,rows:prev?.rows??1,height:prev?.height,edited:prev?.edited??false});
+   internal:false,area:target,a,b,mm,pitch,rows:prev?.rows??1,height:prev?.height,edited:prev?.edited??false,wall:wall[i]});
  }
 }
 function sharedOuter(e){
@@ -113,7 +211,7 @@ function sharedOuter(e){
  return risers.some(z=>!z.internal&&z.batch!==e.batch&&z.area===e.area&&
  ((lengthPx(e.a,z.a)<k&&lengthPx(e.b,z.b)<k)||(lengthPx(e.a,z.b)<k&&lengthPx(e.b,z.a)<k)));
 }
-function contribution(e){return sharedOuter(e)?0:riserQty(e)}
+function contribution(e){return wallMode(e)==='excluded'||sharedOuter(e)?0:riserQty(e)}
 function pickRiser(p){
  const limit=20*canvas.width/Math.max(1,canvas.clientWidth);
  let best=null,min=limit;
@@ -140,28 +238,35 @@ function deleteRiser(){
 }
 function updateRisers(){
  const e=risers.find(q=>q.id===selectedRiser);
- const list=$('riserList'),sig=JSON.stringify([selectedRiser,risers.map(q=>[q.id,q.rows,q.height,q.mm,contribution(q)])]);
+ const list=$('riserList'),sig=JSON.stringify([selectedRiser,risers.map(q=>[q.id,q.rows,q.height,q.mm,contribution(q),wallMode(q)])]);
  if(list.dataset.sig===sig)return;list.dataset.sig=sig;
  list.replaceChildren();
+ const excluded=risers.filter(q=>wallMode(q)==='excluded').length, review=risers.filter(q=>wallMode(q)==='check').length;
+ $('wallSummary').textContent=(excluded||review)?'基礎：自動除外 '+excluded+'辺／要確認 '+review+'辺（要確認は除外せず集計）':'';
+ const oldLevels=$('edgeLevels').dataset.current;
+ if(oldLevels!==selectedRiser){$('levelA').value=$('levelB').value='';$('edgeLevels').open=false;$('edgeLevels').dataset.current=selectedRiser??'';}
+
  for(const q of risers){
   const b=document.createElement('button');b.type='button';b.classList.toggle('active',q.id===selectedRiser);
-  b.textContent=(q.area==='inside'?'室内 ':'外部 ')+q.label+' · '+contribution(q)+'枚';
+  const w=wallMode(q);
+  b.classList.toggle('reviewRiser',w==='check');
+  b.textContent=(q.area==='inside'?'室内 ':'外部 ')+q.label+' · '+contribution(q)+'枚'+(w==='excluded'?'（自動除外）':w==='check'?'（要確認）':'');
   b.onclick=()=>selectRiser(q.id);list.append(b);
  }
  $('riserEditor').hidden=!e;
  if(!e)return;
- $('riserInfo').textContent=(e.area==='inside'?'室内 ':'外部 ')+e.label+'：約 '+Math.round(e.mm)+'mm → '+contribution(e)+'枚'+(sharedOuter(e)?'（同じ高さと仮定した共通辺。必要なら段数を指定）':e.rows===0?'（除外）':'');
- $('riserHeightBox').hidden=e.area!=='outside';
+ $('riserInfo').textContent=(e.area==='inside'?'室内 ':'外部 ')+e.label+'：約 '+Math.round(e.mm)+'mm → '+contribution(e)+'枚'+(wallMode(e)==='excluded'?'（自動除外。必要なら段数を選んで復帰）':wallMode(e)==='check'?'（要確認：枚数に含めています）':sharedOuter(e)?'（同じ高さと仮定した共通辺。必要なら段数を指定）':e.rows===0?'（除外）':'');
+ $('riserHeightBox').hidden=$('edgeLevels').hidden=e.area!=='outside';
  $('riserHeight').value=e.height??'';
  $('deleteRiser').hidden=!e.internal;
- document.querySelectorAll('[data-riserrow]').forEach(b=>b.classList.toggle('active',+b.dataset.riserrow===e.rows));
+ document.querySelectorAll('[data-riserrow]').forEach(b=>b.classList.toggle('active',+b.dataset.riserrow===(wallMode(e)==='excluded'?0:e.rows)));
 }
 function drawRisers(r){
  if(!$('showRisers').checked)return;
  ctx.save();
  for(const e of risers){
-  const active=e.id===selectedRiser, dim=!e.rows||sharedOuter(e);
-  const color=dim?'#94a3b8':e.internal?riseColors[e.slot%riseColors.length]:e.area==='inside'?'#c4b5fd':'#fb923c';
+  const active=e.id===selectedRiser, w=wallMode(e), dim=!e.rows||w==='excluded'||sharedOuter(e);
+  const color=dim?'#94a3b8':w==='check'?'#fbbf24':e.internal?riseColors[e.slot%riseColors.length]:e.area==='inside'?'#c4b5fd':'#fb923c';
   ctx.beginPath();ctx.moveTo(e.a.x,e.a.y);ctx.lineTo(e.b.x,e.b.y);
   ctx.lineWidth=r*(active?.95:.43);ctx.strokeStyle='#111827';ctx.stroke();
   ctx.lineWidth=r*(active?.63:.23);ctx.strokeStyle=color;
@@ -175,7 +280,7 @@ function drawRisers(r){
  ctx.restore();
 }
 function totals(){const reserve=+$('reserve').value;$('reserveText').textContent=reserve;orders=['inside','outside'].map((a,i)=>{let f=0,r=0;for(const m of marks)if(m.area===a){if(m.rise)r+=m.rise*(i?1:.5);else f+=m.weight??1}r+=risers.filter(e=>e.area===a).reduce((sum,e)=>sum+contribution(e),0);const n=Math.ceil(f+r);$(i?'bTotal':'aTotal').textContent=(f+r)+'枚換算';$(i?'bDetail':'aDetail').textContent='床面 '+f+'枚／立上 '+r+'枚';return Math.ceil(n*(100+reserve)/100)});$('total').textContent=orders.reduce((a,b)=>a+b,0)+'枚';$('order').textContent='室内 '+orders[0]+'枚 ／ 外部 '+orders[1]+'枚'}
-async function copyResult(){const s='室内：'+orders[0]+'枚\n外部：'+orders[1]+'枚\n予備率：'+$('reserve').value+'%';try{await navigator.clipboard.writeText(s);alert('コピーしました')}catch{prompt('集計',s)}}
+async function copyResult(){const wallNote=$('wallSummary').textContent;const s='室内：'+orders[0]+'枚\n外部：'+orders[1]+'枚\n予備率：'+$('reserve').value+'%'+(wallNote?'\n'+wallNote:'');try{await navigator.clipboard.writeText(s);alert('コピーしました')}catch{prompt('集計',s)}}
 function saveImage(){if(!loaded)return;points=[];draw();canvas.toBlob(async b=>{if(!b)return;const f=new File([b],'tile-count.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='tile-count.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)},'image/png')}
 function update(){if((marks.length||risers.length)&&!confirm('未保存の集計は消えます。更新しますか？'))return;const u=new URL(location.href);u.searchParams.set('update',Date.now());location.replace(u)}refresh();
 </script></body></html>
